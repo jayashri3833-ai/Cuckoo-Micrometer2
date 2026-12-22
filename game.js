@@ -594,17 +594,45 @@
   }
 
   /**
-   * Draw the Instructions panel.
+   * Draw a small rounded key/control badge for the instructions screen.
+   */
+  function drawControlBadge(text, x, y, bgColor) {
+    ctx.save();
+    ctx.font = "700 15px system-ui, -apple-system, sans-serif";
+    const padX = 12;
+    const w = ctx.measureText(text).width + padX * 2;
+    const h = 28;
+
+    ctx.fillStyle = bgColor;
+    ctx.strokeStyle = "#1f0f05";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y - h / 2, w, h, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#fff8e7";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, x + w / 2, y + 1);
+    ctx.restore();
+    return w;
+  }
+
+  /**
+   * Draw the Instructions panel explaining micrometer controls, marble movement,
+   * pressure gauge, and simple keyboard/mouse controls.
    */
   function drawInstructionsScreen() {
     const cx = LOGICAL_WIDTH / 2;
-    const panelW = 680;
-    const panelH = 380;
+    const panelW = 860;
+    const panelH = 470;
     const px = cx - panelW / 2;
-    const py = 140;
+    const py = 75;
 
     ctx.save();
-    ctx.fillStyle = "rgba(31, 18, 10, 0.9)";
+    // Panel backdrop
+    ctx.fillStyle = "rgba(31, 18, 10, 0.93)";
     ctx.strokeStyle = "#ffb703";
     ctx.lineWidth = 5;
     ctx.beginPath();
@@ -612,25 +640,115 @@
     ctx.fill();
     ctx.stroke();
 
+    // Header
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = "800 38px system-ui, -apple-system, sans-serif";
+    ctx.font = "800 36px system-ui, -apple-system, sans-serif";
     ctx.fillStyle = "#ffd166";
-    ctx.fillText("HOW TO PLAY", cx, py + 52);
+    ctx.fillText("HOW TO PLAY", cx, py + 42);
 
-    const lines = [
-      "• Watch the cuckoo micrometer dial spin in the attic.",
-      "• Time your precision clicks when the hand hits target zones.",
-      "• Chain accurate strikes to build your clockwork combo!",
-      "• Press ESC anytime during gameplay to return to Title.",
+    // Three core mechanics cards
+    const cards = [
+      {
+        title: "MICROMETER CONTROLS",
+        color: "#2ec4b6",
+        lines: [
+          "Open and close the brass",
+          "jaws to match each marble's",
+          "exact size before locking it in.",
+        ],
+      },
+      {
+        title: "MARBLE MOVEMENT",
+        color: "#ffb703",
+        lines: [
+          "Marbles roll and bounce",
+          "across the attic tracks.",
+          "Guide them into the jaws!",
+        ],
+      },
+      {
+        title: "PRESSURE GAUGE",
+        color: "#e76f51",
+        lines: [
+          "Keep pressure in the green",
+          "zone! Too loose = it slips.",
+          "Too tight = it cracks!",
+        ],
+      },
     ];
-    ctx.font = "500 22px system-ui, -apple-system, sans-serif";
-    ctx.fillStyle = "#fff8e7";
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, cx, py + 130 + idx * 52);
+
+    const cardW = 248;
+    const cardH = 165;
+    const gap = 24;
+    const startX = cx - (cardW * 3 + gap * 2) / 2;
+    const cardY = py + 76;
+
+    cards.forEach((card, i) => {
+      const x = startX + i * (cardW + gap);
+      ctx.fillStyle = "rgba(255, 248, 231, 0.06)";
+      ctx.strokeStyle = card.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(x, cardY, cardW, cardH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = "800 16px system-ui, -apple-system, sans-serif";
+      ctx.fillStyle = card.color;
+      ctx.textAlign = "center";
+      ctx.fillText(card.title, x + cardW / 2, cardY + 26);
+
+      ctx.font = "500 16px system-ui, -apple-system, sans-serif";
+      ctx.fillStyle = "#fff8e7";
+      card.lines.forEach((line, li) => {
+        ctx.fillText(line, x + cardW / 2, cardY + 62 + li * 26);
+      });
     });
 
+    // Keyboard & Mouse Controls section
+    const ctrlY = cardY + cardH + 26;
+    ctx.fillStyle = "rgba(255, 209, 102, 0.08)";
+    ctx.strokeStyle = "#8d5b2d";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(px + 34, ctrlY, panelW - 68, 165, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "800 18px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#ffd166";
+    ctx.textAlign = "center";
+    ctx.fillText("KEYBOARD & MOUSE CONTROLS", cx, ctrlY + 26);
+
+    // Row 1: Mouse
+    const leftX = px + 64;
+    let curX = leftX;
+    curX += drawControlBadge("MOUSE MOVE", curX, ctrlY + 68, "#2ec4b6") + 10;
+    ctx.font = "500 16px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#fff8e7";
+    ctx.textAlign = "left";
+    ctx.fillText("Aim / position", curX, ctrlY + 68);
+
+    curX = cx + 20;
+    curX += drawControlBadge("LEFT CLICK / HOLD", curX, ctrlY + 68, "#2ec4b6") + 10;
+    ctx.fillText("Tighten micrometer", curX, ctrlY + 68);
+
+    // Row 2: Keyboard
+    curX = leftX;
+    curX += drawControlBadge("A / D  or  ← / →", curX, ctrlY + 114, "#fb8500") + 10;
+    ctx.fillText("Move", curX, ctrlY + 114);
+
+    curX = leftX + 235;
+    curX += drawControlBadge("W / S  or  ↑ / ↓", curX, ctrlY + 114, "#fb8500") + 10;
+    ctx.fillText("Adjust jaws", curX, ctrlY + 114);
+
+    curX = leftX + 495;
+    curX += drawControlBadge("SPACE", curX, ctrlY + 114, "#e76f51") + 10;
+    ctx.fillText("Lock / Release", curX, ctrlY + 114);
+
     ctx.restore();
+    backButton.y = 605;
     drawArcadeButton(backButton);
   }
 
