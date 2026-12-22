@@ -13,6 +13,12 @@
     dpr: 1,
     screen: "TITLE", // "TITLE" | "PLAYING" | "INSTRUCTIONS" | "EXIT"
     pointer: { x: -1, y: -1 },
+    hud: {
+      level: 1,
+      score: 0,
+      timer: 60,
+      gauge: 0.5, // 0.0 to 1.0
+    },
   };
 
   const titleButtons = [
@@ -78,6 +84,9 @@
       const isHover = isPointInButton(state.pointer.x, state.pointer.y, backButton);
       if (isHover) hoveringAny = true;
       backButton.hover += ((isHover ? 1 : 0) - backButton.hover) * lerpSpeed;
+    } else if (state.screen === "PLAYING") {
+      state.hud.timer = Math.max(0, state.hud.timer - dt);
+      state.hud.gauge = 0.5 + Math.sin(state.elapsed * 2.2) * 0.35;
     }
 
     canvas.style.cursor = hoveringAny ? "pointer" : "default";
@@ -753,30 +762,123 @@
   }
 
   /**
-   * Draw the active gameplay placeholder screen.
+   * Draw a high-contrast arcade HUD pill.
    */
-  function drawPlayingScreen() {
-    const cx = LOGICAL_WIDTH / 2;
-    const cy = LOGICAL_HEIGHT / 2;
-
+  function drawHudPill(x, y, w, h, label, value, accentColor) {
     ctx.save();
-    ctx.fillStyle = "rgba(22, 16, 12, 0.78)";
-    ctx.strokeStyle = "#2ec4b6";
-    ctx.lineWidth = 4;
+    ctx.fillStyle = "rgba(22, 13, 8, 0.88)";
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.roundRect(cx - 280, cy - 85, 560, 170, 18);
+    ctx.roundRect(x, y, w, h, 14);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = "800 34px system-ui, -apple-system, sans-serif";
-    ctx.fillStyle = "#2ec4b6";
-    ctx.fillText("GAMEPLAY READY", cx, cy - 22);
+    ctx.font = "700 13px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = accentColor;
+    ctx.fillText(label, x + w / 2, y + 17);
 
-    ctx.font = "500 20px system-ui, -apple-system, sans-serif";
+    ctx.font = "800 26px system-ui, -apple-system, sans-serif";
     ctx.fillStyle = "#fff8e7";
-    ctx.fillText("Press ESC to return to Title Screen", cx, cy + 28);
+    ctx.fillText(value, x + w / 2, y + 44);
+    ctx.restore();
+  }
+
+  /**
+   * Draw the gameplay HUD: level number, timer, score, and central pressure gauge.
+   */
+  function drawHUD() {
+    // Top-left: Level
+    const lvlStr = String(state.hud.level).padStart(2, "0");
+    drawHudPill(28, 22, 150, 66, "LEVEL", lvlStr, "#2ec4b6");
+
+    // Top-center: Timer
+    const secs = Math.ceil(state.hud.timer);
+    const timerColor = secs <= 10 ? "#e76f51" : "#ffd166";
+    drawHudPill(LOGICAL_WIDTH / 2 - 80, 22, 160, 66, "TIME", `${secs}s`, timerColor);
+
+    // Top-right: Score
+    const scoreStr = String(state.hud.score).padStart(4, "0");
+    drawHudPill(LOGICAL_WIDTH - 198, 22, 170, 66, "SCORE", scoreStr, "#ffb703");
+
+    // Central Pressure Gauge
+    const gx = LOGICAL_WIDTH / 2;
+    const gy = 215;
+    const gr = 92;
+
+    ctx.save();
+    // Dark backing disc for clear visibility
+    ctx.fillStyle = "rgba(22, 13, 8, 0.88)";
+    ctx.strokeStyle = "#ffb703";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(gx, gy, gr + 16, Math.PI * 0.85, Math.PI * 2.15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Coloured gauge arc (Red -> Green -> Red)
+    const startA = Math.PI * 0.9;
+    const endA = Math.PI * 2.1;
+    const span = endA - startA;
+
+    const zones = [
+      { from: 0, to: 0.3, color: "#e76f51" },
+      { from: 0.3, to: 0.7, color: "#2ec4b6" },
+      { from: 0.7, to: 1.0, color: "#e76f51" },
+    ];
+    for (const z of zones) {
+      ctx.strokeStyle = z.color;
+      ctx.lineWidth = 14;
+      ctx.lineCap = "butt";
+      ctx.beginPath();
+      ctx.arc(gx, gy, gr - 6, startA + span * z.from, startA + span * z.to);
+      ctx.stroke();
+    }
+
+    // Needle
+    const needleAngle = startA + span * state.hud.gauge;
+    ctx.strokeStyle = "#fff8e7";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + Math.cos(needleAngle) * (gr - 16), gy + Math.sin(needleAngle) * (gr - 16));
+    ctx.stroke();
+
+    // Center hub
+    ctx.fillStyle = "#ffd166";
+    ctx.strokeStyle = "#1f0f05";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Gauge label
+    ctx.font = "800 15px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText("PRESSURE GAUGE", gx, gy + 30);
+    ctx.restore();
+  }
+
+  /**
+   * Draw the active gameplay screen with HUD.
+   */
+  function drawPlayingScreen() {
+    drawHUD();
+
+    // Subtle bottom hint
+    ctx.save();
+    ctx.font = "600 16px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(255, 248, 231, 0.75)";
+    ctx.fillText("Press ESC to return to Title", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 24);
     ctx.restore();
   }
 
