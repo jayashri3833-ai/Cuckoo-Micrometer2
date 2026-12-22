@@ -71,6 +71,18 @@
     hoverColor: "#ffd166",
   };
 
+  const nextLevelButton = {
+    id: "nextLevel",
+    label: "CONTINUE TO LEVEL 2",
+    x: LOGICAL_WIDTH / 2,
+    y: 520,
+    w: 310,
+    h: 58,
+    hover: 0,
+    color: "#2ec4b6",
+    hoverColor: "#48cae4",
+  };
+
   /**
    * Resize the canvas backing store to match the display size and devicePixelRatio
    * while keeping a fixed 1280x720 logical coordinate space.
@@ -186,13 +198,12 @@
       state.feedback = { text: "+100 ACCURATE CALIBRATION!", color: "#2ec4b6", timer: 1.6 };
     }
 
-    // Goal pad on the right platform
+    // Goal pad on the right platform: marble delivery & level completion
     if (m.x >= 960 && m.y <= 395 && m.onGround) {
       state.hud.score += 250;
-      state.hud.level += 1;
       state.hud.timer = Math.min(99, state.hud.timer + 15);
-      state.feedback = { text: "LEVEL CLEAR! +250", color: "#ffd166", timer: 2.0 };
-      resetMarble();
+      nextLevelButton.label = `CONTINUE TO LEVEL ${state.hud.level + 1}`;
+      state.screen = "VICTORY";
     }
 
     // Prevent marble from staying fallen on the floor: respawn on start platform
@@ -279,6 +290,18 @@
       }
     } else if (state.screen === "PLAYING") {
       state.micrometer.mouseTightening = true;
+    } else if (state.screen === "VICTORY") {
+      const isHover = isPointInButton(state.pointer.x, state.pointer.y, nextLevelButton);
+      if (isHover) hoveringAny = true;
+      nextLevelButton.hover += ((isHover ? 1 : 0) - nextLevelButton.hover) * lerpSpeed;
+    } else if (state.screen === "VICTORY") {
+      if (isPointInButton(x, y, nextLevelButton)) {
+        state.hud.level += 1;
+        state.micrometer.gap = 125;
+        state.hud.gauge = 0.2;
+        resetMarble();
+        state.screen = "PLAYING";
+      }
     } else if (state.screen === "INSTRUCTIONS" || state.screen === "EXIT" || state.screen === "GAME_OVER") {
       const isHover = isPointInButton(state.pointer.x, state.pointer.y, backButton);
       if (isHover) hoveringAny = true;
@@ -1394,6 +1417,40 @@
   }
 
   /**
+   * Draw the Victory screen after marble delivery & level completion.
+   */
+  function drawVictoryScreen() {
+    const cx = LOGICAL_WIDTH / 2;
+    const cy = LOGICAL_HEIGHT / 2 - 40;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(31, 18, 10, 0.94)";
+    ctx.strokeStyle = "#2ec4b6";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(cx - 320, cy - 115, 640, 230, 20);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "900 40px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText(`LEVEL ${state.hud.level} COMPLETE!`, cx, cy - 58);
+
+    ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#2ec4b6";
+    ctx.fillText("MARBLE DELIVERED!  +250 PTS", cx, cy - 8);
+
+    ctx.font = "600 20px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#fff8e7";
+    ctx.fillText(`Score: ${state.hud.score}   •   Time Bonus: +15s`, cx, cy + 42);
+    ctx.restore();
+
+    drawArcadeButton(nextLevelButton);
+  }
+
+  /**
    * Draw the Game Over screen on excessive pressure or timeout.
    */
   function drawGameOverScreen() {
@@ -1451,6 +1508,8 @@
       drawExitScreen();
     } else if (state.screen === "GAME_OVER") {
       drawGameOverScreen();
+    } else if (state.screen === "VICTORY") {
+      drawVictoryScreen();
     }
 
     ctx.restore();
@@ -1497,6 +1556,18 @@
       }
     } else if (state.screen === "PLAYING") {
       state.micrometer.mouseTightening = true;
+    } else if (state.screen === "VICTORY") {
+      const isHover = isPointInButton(state.pointer.x, state.pointer.y, nextLevelButton);
+      if (isHover) hoveringAny = true;
+      nextLevelButton.hover += ((isHover ? 1 : 0) - nextLevelButton.hover) * lerpSpeed;
+    } else if (state.screen === "VICTORY") {
+      if (isPointInButton(x, y, nextLevelButton)) {
+        state.hud.level += 1;
+        state.micrometer.gap = 125;
+        state.hud.gauge = 0.2;
+        resetMarble();
+        state.screen = "PLAYING";
+      }
     } else if (state.screen === "INSTRUCTIONS" || state.screen === "EXIT" || state.screen === "GAME_OVER") {
       if (isPointInButton(x, y, backButton)) {
         state.hud.level = 1;
