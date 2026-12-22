@@ -200,10 +200,11 @@
     m.angle += (m.vx * dt) / m.radius;
     if (m.hitCooldown > 0) m.hitCooldown = Math.max(0, m.hitCooldown - dt);
 
-    // Level 2+: Update & check swinging pendulum obstacles
+    // Level 2+: Update & check swinging pendulum obstacles (scaled by level)
     if (state.hud.level >= 2) {
+      const levelSpeedScale = 0.82 + Math.min(state.hud.level - 2, 3) * 0.09;
       for (const p of state.pendulums) {
-        const a = Math.sin(state.elapsed * p.speed + p.phase) * p.maxAngle;
+        const a = Math.sin(state.elapsed * p.speed * levelSpeedScale + p.phase) * p.maxAngle;
         p.x = p.pivotX + Math.sin(a) * p.length;
         p.y = p.pivotY + Math.cos(a) * p.length;
 
@@ -220,10 +221,11 @@
       }
     }
 
-    // Level 3+: Update & check unsynchronized cuckoo weights
+    // Level 3+: Update & check unsynchronized cuckoo weights (scaled by level)
     if (state.hud.level >= 3) {
+      const weightScale = 0.80 + Math.min(state.hud.level - 3, 2) * 0.10;
       for (const cw of state.cuckooWeights) {
-        cw.y = cw.baseY + Math.sin(state.elapsed * cw.speed + cw.phase) * cw.amp;
+        cw.y = cw.baseY + Math.sin(state.elapsed * cw.speed * weightScale + cw.phase) * cw.amp;
 
         const closestX = Math.max(cw.x - cw.w / 2, Math.min(m.x, cw.x + cw.w / 2));
         const closestY = Math.max(cw.y - cw.h / 2, Math.min(m.y, cw.y + cw.h / 2));
