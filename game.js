@@ -7,6 +7,83 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  /**
+   * Lightweight Web Audio API synthesizer for clockwork music and mechanical SFX.
+   */
+  const audio = {
+    ctx: null,
+    musicTimer: 0,
+    rollTimer: 0,
+    step: 0,
+
+    unlock() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === "suspended") {
+        this.ctx.resume();
+      }
+    },
+
+    playTone(freq, duration, type = "sine", vol = 0.08, slideTo = null) {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    },
+
+    playClick() {
+      this.playTone(520, 0.06, "triangle", 0.1, 280);
+    },
+
+    playVictory() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, i) => {
+        setTimeout(() => this.playTone(n, 0.22, "triangle", 0.12), i * 90);
+      });
+    },
+
+    playGameOver() {
+      this.playTone(300, 0.45, "sawtooth", 0.08, 110);
+    },
+
+    updateMusic(dt, isPlaying, marbleSpeed, onGround) {
+      if (!this.ctx) return;
+      // Gentle clockwork tick-tock & music-box pulse
+      this.musicTimer += dt;
+      if (this.musicTimer >= 0.45) {
+        this.musicTimer = 0;
+        const tickFreq = this.step % 2 === 0 ? 880 : 660;
+        this.playTone(tickFreq, 0.03, "sine", 0.025);
+        if (isPlaying && this.step % 2 === 0) {
+          const melody = [392, 440, 493.88, 587.33];
+          this.playTone(melody[(this.step / 2) % melody.length], 0.18, "triangle", 0.03);
+        }
+        this.step++;
+      }
+
+      // Subtle marble rolling sound when moving on ground
+      if (isPlaying && onGround && Math.abs(marbleSpeed) > 35) {
+        this.rollTimer += dt;
+        const interval = Math.max(0.06, 0.22 - Math.abs(marbleSpeed) * 0.0004);
+        if (this.rollTimer >= interval) {
+          this.rollTimer = 0;
+          this.playTone(180 + Math.abs(marbleSpeed) * 0.2, 0.035, "sine", 0.02);
+        }
+      }
+    },
+  };
+
   const state = {
     lastTime: 0,
     elapsed: 0,
@@ -265,6 +342,7 @@
       state.hud.score += 250;
       state.hud.timer = Math.min(99, state.hud.timer + 15);
       nextLevelButton.label = `CONTINUE TO LEVEL ${state.hud.level + 1}`;
+      audio.playVictory();
       state.screen = "VICTORY";
     }
 
@@ -321,6 +399,7 @@
     // Excessive pressure in the critical red zone causes game failure
     if (state.hud.gauge >= 1.0) {
       state.feedback.text = "OVERPRESSURE! MICROMETER CRACKED";
+      audio.playGameOver();
       state.screen = "GAME_OVER";
     }
   }
@@ -383,6 +462,12 @@
       }
       updateMarble(dt);
       updateMicrometer(dt);
+    }
+
+    if (state.screen === "PLAYING") {
+      audio.updateMusic(dt, true, state.marble.vx, state.marble.onGround);
+    } else {
+      audio.updateMusic(dt, false, 0, false);
     }
 
     canvas.style.cursor = hoveringAny ? "pointer" : "default";
@@ -1837,12 +1922,14 @@
   }
 
   function handlePointerDown(e) {
+    audio.unlock();
     updatePointer(e);
     const { x, y } = state.pointer;
 
     if (state.screen === "TITLE") {
       for (const btn of titleButtons) {
         if (isPointInButton(x, y, btn)) {
+          audio.playClick();
           if (btn.id === "play") state.screen = "PLAYING";
           else if (btn.id === "instructions") state.screen = "INSTRUCTIONS";
           else if (btn.id === "exit") state.screen = "EXIT";
@@ -1881,6 +1968,7 @@
     state.micrometer.mouseTightening = false;
   });
   window.addEventListener("keydown", (e) => {
+    audio.unlock();
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
       e.preventDefault();
     }
