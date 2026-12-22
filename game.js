@@ -1307,6 +1307,38 @@
   }
 
   /**
+   * Draw Level 1: Clockmaker's Beginning introductory challenge guide.
+   */
+  function drawLevel1Guide() {
+    if (state.hud.level !== 1) return;
+
+    const mic = state.micrometer;
+    const m = state.marble;
+    let tip = "STEP 1: Hold S / ↓ or Left-Click to close the micrometer bridges!";
+    if (mic.gap <= 58 && m.x < mic.x + 40) {
+      tip = "STEP 2: Great! Now roll right (D / →) across the bridges!";
+    } else if (m.x >= mic.x + 40) {
+      tip = "STEP 3: Roll onto the teal GOAL pad to clear Level 1!";
+    }
+
+    ctx.save();
+    ctx.fillStyle = "rgba(22, 13, 8, 0.85)";
+    ctx.strokeStyle = "#2ec4b6";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(LOGICAL_WIDTH / 2 - 310, 96, 620, 40, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "700 16px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText(`LEVEL 1: CLOCKMAKER'S BEGINNING  —  ${tip}`, LOGICAL_WIDTH / 2, 116);
+    ctx.restore();
+  }
+
+  /**
    * Draw the active gameplay screen with HUD, platforms, bridges, and marble.
    */
   function drawPlayingScreen() {
@@ -1315,6 +1347,7 @@
     drawMarble();
     drawGoalAndFeedback();
     drawHUD();
+    drawLevel1Guide();
 
     // Subtle bottom hint
     ctx.save();
