@@ -1811,8 +1811,20 @@
    */
   function updatePointer(e) {
     const rect = canvas.getBoundingClientRect();
-    state.pointer.x = ((e.clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
-    state.pointer.y = ((e.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
+    const newX = ((e.clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
+    const newY = ((e.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
+
+    if (state.screen === "PLAYING" && state.micrometer.mouseTightening && state.pointer.x >= 0) {
+      const dx = newX - state.pointer.x;
+      if (Math.abs(dx) > 0.2) {
+        const mic = state.micrometer;
+        mic.gap = Math.max(mic.minGap, Math.min(mic.maxGap, mic.gap + dx * 0.6));
+        mic.thimbleAngle += dx * 0.08;
+      }
+    }
+
+    state.pointer.x = newX;
+    state.pointer.y = newY;
   }
 
   function handlePointerDown(e) {
