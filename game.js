@@ -44,6 +44,12 @@
       maxGap: 180,
       thimbleAngle: 0,
       mouseTightening: false,
+      calibratedRewarded: false,
+    },
+    feedback: {
+      text: "",
+      color: "#ffd166",
+      timer: 0,
     },
   };
 
@@ -170,6 +176,42 @@
 
     // Update rolling angle based on horizontal velocity
     m.angle += (m.vx * dt) / m.radius;
+
+    // Check accurate bridge calibration when marble crosses the micrometer center
+    const mic = state.micrometer;
+    const isCalibrated = mic.gap <= 58;
+    if (isCalibrated && !mic.calibratedRewarded && Math.abs(m.x - mic.x) < 40 && m.y < mic.y) {
+      mic.calibratedRewarded = true;
+      state.hud.score += 100;
+      state.feedback = { text: "+100 ACCURATE CALIBRATION!", color: "#2ec4b6", timer: 1.6 };
+    }
+
+    // Goal pad on the right platform
+    if (m.x >= 960 && m.y <= 395 && m.onGround) {
+      state.hud.score += 250;
+      state.hud.level += 1;
+      state.hud.timer = Math.min(99, state.hud.timer + 15);
+      state.feedback = { text: "LEVEL CLEAR! +250", color: "#ffd166", timer: 2.0 };
+      resetMarble();
+    }
+
+    // Prevent marble from staying fallen on the floor: respawn on start platform
+    if (m.y > 540) {
+      state.feedback = { text: "MIND THE GAP! ADJUST BRIDGES", color: "#e76f51", timer: 1.5 };
+      resetMarble();
+    }
+  }
+
+  /**
+   * Reset the marble to the starting platform for the next run.
+   */
+  function resetMarble() {
+    state.marble.x = 160;
+    state.marble.y = 360;
+    state.marble.vx = 120;
+    state.marble.vy = 0;
+    state.marble.onGround = false;
+    state.micrometer.calibratedRewarded = false;
   }
 
   /**
@@ -234,6 +276,9 @@
       backButton.hover += ((isHover ? 1 : 0) - backButton.hover) * lerpSpeed;
     } else if (state.screen === "PLAYING") {
       state.hud.timer = Math.max(0, state.hud.timer - dt);
+      if (state.feedback.timer > 0) {
+        state.feedback.timer = Math.max(0, state.feedback.timer - dt);
+      }
       updateMarble(dt);
       updateMicrometer(dt);
     }
@@ -1211,12 +1256,49 @@
   }
 
   /**
+   * Draw the goal pad on the right platform and any active floating feedback.
+   */
+  function drawGoalAndFeedback() {
+    // Goal pad on right platform
+    ctx.save();
+    ctx.fillStyle = "#2ec4b6";
+    ctx.strokeStyle = "#1f0f05";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(965, 376, 70, 14, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "800 13px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText("GOAL", 1000, 364);
+    ctx.restore();
+
+    // Floating feedback banner
+    if (state.feedback.timer > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, state.feedback.timer);
+      ctx.font = "800 28px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "#1f0f05";
+      ctx.strokeText(state.feedback.text, LOGICAL_WIDTH / 2, 305);
+      ctx.fillStyle = state.feedback.color;
+      ctx.fillText(state.feedback.text, LOGICAL_WIDTH / 2, 305);
+      ctx.restore();
+    }
+  }
+
+  /**
    * Draw the active gameplay screen with HUD, platforms, bridges, and marble.
    */
   function drawPlayingScreen() {
     drawPlatforms();
     drawMicrometer();
     drawMarble();
+    drawGoalAndFeedback();
     drawHUD();
 
     // Subtle bottom hint
