@@ -299,9 +299,12 @@
       const buildRate = deltaGap < 0 ? 0.38 : 0.16;
       state.hud.gauge = Math.min(1, state.hud.gauge + buildRate * dt);
     } else {
-      // Slowly vent pressure when idle, unless jaws are clamped very tight
-      const ventRate = mic.gap < 50 ? -0.05 : -0.22;
-      state.hud.gauge = Math.max(0.05, state.hud.gauge + ventRate * dt);
+      // Slowly vent pressure when idle; in Level 4+ tight jaws build gentle chamber pressure
+      let ventRate = mic.gap < 50 ? -0.05 : -0.22;
+      if (state.hud.level >= 4) {
+        ventRate = mic.gap < 75 ? 0.035 : -0.25;
+      }
+      state.hud.gauge = Math.max(0.05, Math.min(1, state.hud.gauge + ventRate * dt));
     }
 
     // Excessive pressure in the critical red zone causes game failure
@@ -1579,6 +1582,29 @@
   }
 
   /**
+   * Draw Level 4+: Pressure Chamber banner.
+   */
+  function drawLevel4Banner() {
+    if (state.hud.level < 4) return;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(22, 13, 8, 0.85)";
+    ctx.strokeStyle = "#e76f51";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(LOGICAL_WIDTH / 2 - 310, 96, 620, 40, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "700 16px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText("LEVEL 4: PRESSURE CHAMBER  —  Open jaws (W/↑) to vent pressure between crossings!", LOGICAL_WIDTH / 2, 116);
+    ctx.restore();
+  }
+
+  /**
    * Draw the active gameplay screen with HUD, platforms, bridges, and marble.
    */
   function drawPlayingScreen() {
@@ -1592,6 +1618,7 @@
     drawLevel1Guide();
     drawLevel2Banner();
     drawLevel3Banner();
+    drawLevel4Banner();
 
     // Subtle bottom hint
     ctx.save();
