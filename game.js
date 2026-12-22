@@ -233,12 +233,21 @@
     if (deltaGap !== 0) {
       mic.gap = Math.max(mic.minGap, Math.min(mic.maxGap, mic.gap + deltaGap));
       mic.thimbleAngle += deltaGap * 0.12;
+      // Pressure increases during micrometer operations
+      const buildRate = deltaGap < 0 ? 0.38 : 0.16;
+      state.hud.gauge = Math.min(1, state.hud.gauge + buildRate * dt);
+    } else {
+      // Slowly vent pressure when idle, unless jaws are clamped very tight
+      const ventRate = mic.gap < 50 ? -0.05 : -0.22;
+      state.hud.gauge = Math.max(0.05, state.hud.gauge + ventRate * dt);
     }
 
-    // Sync pressure gauge (0 = wide open, 1 = fully tight)
-    state.hud.gauge = 1 - (mic.gap - mic.minGap) / (mic.maxGap - mic.minGap);
-
-    // Sync narrow mechanical bridges to the left & right micrometer nodes
+    // Excessive pressure in the critical red zone causes game failure
+    if (state.hud.gauge >= 1.0) {
+      state.feedback.text = "OVERPRESSURE! MICROMETER CRACKED";
+      state.screen = "GAME_OVER";
+    }
+  }
     const leftX = mic.x - mic.gap / 2;
     const rightX = mic.x + mic.gap / 2;
     for (const p of state.platforms) {
@@ -270,12 +279,17 @@
       }
     } else if (state.screen === "PLAYING") {
       state.micrometer.mouseTightening = true;
-    } else if (state.screen === "INSTRUCTIONS" || state.screen === "EXIT") {
+    } else if (state.screen === "INSTRUCTIONS" || state.screen === "EXIT" || state.screen === "GAME_OVER") {
       const isHover = isPointInButton(state.pointer.x, state.pointer.y, backButton);
       if (isHover) hoveringAny = true;
       backButton.hover += ((isHover ? 1 : 0) - backButton.hover) * lerpSpeed;
     } else if (state.screen === "PLAYING") {
       state.hud.timer = Math.max(0, state.hud.timer - dt);
+      if (state.hud.timer <= 0) {
+        state.feedback.text = "TIME'S UP!";
+        state.screen = "GAME_OVER";
+        return;
+      }
       if (state.feedback.timer > 0) {
         state.feedback.timer = Math.max(0, state.feedback.timer - dt);
       }
@@ -1051,12 +1065,13 @@
     ctx.fill();
     ctx.stroke();
 
-    // Gauge label
+    // Gauge label (pulses red in critical zone >= 0.8)
+    const isCritical = state.hud.gauge >= 0.8;
     ctx.font = "800 15px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#ffd166";
-    ctx.fillText("PRESSURE GAUGE", gx, gy + 30);
+    ctx.fillStyle = isCritical ? "#e76f51" : "#ffd166";
+    ctx.fillText(isCritical ? "CRITICAL PRESSURE!" : "PRESSURE GAUGE", gx, gy + 30);
     ctx.restore();
   }
 
@@ -1346,6 +1361,41 @@
   }
 
   /**
+   * Draw the Game Over screen on excessive pressure or timeout.
+   */
+  function drawGameOverScreen() {
+    const cx = LOGICAL_WIDTH / 2;
+    const cy = LOGICAL_HEIGHT / 2 - 40;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(31, 18, 10, 0.94)";
+    ctx.strokeStyle = "#e76f51";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(cx - 320, cy - 110, 640, 220, 20);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "900 38px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#e76f51";
+    ctx.fillText("GAME OVER", cx, cy - 55);
+
+    ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText(state.feedback.text || "EXCESSIVE PRESSURE!", cx, cy - 8);
+
+    ctx.font = "600 20px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#fff8e7";
+    ctx.fillText(`Final Score: ${state.hud.score}   •   Level: ${state.hud.level}`, cx, cy + 40);
+    ctx.restore();
+
+    backButton.y = 560;
+    drawArcadeButton(backButton);
+  }
+
+  /**
    * Render the current frame onto the 1280x720 logical canvas.
    */
   function render() {
@@ -1366,6 +1416,8 @@
       drawPlayingScreen();
     } else if (state.screen === "EXIT") {
       drawExitScreen();
+    } else if (state.screen === "GAME_OVER") {
+      drawGameOverScreen();
     }
 
     ctx.restore();
@@ -1412,8 +1464,13 @@
       }
     } else if (state.screen === "PLAYING") {
       state.micrometer.mouseTightening = true;
-    } else if (state.screen === "INSTRUCTIONS" || state.screen === "EXIT") {
+    } else if (state.screen === "INSTRUCTIONS" || state.screen === "EXIT" || state.screen === "GAME_OVER") {
       if (isPointInButton(x, y, backButton)) {
+        state.hud.level = 1;
+        state.hud.score = 0;
+        state.hud.timer = 60;
+        state.hud.gauge = 0.25;
+        resetMarble();
         state.screen = "TITLE";
       }
     }
