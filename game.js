@@ -1855,12 +1855,35 @@
   }
 
   window.addEventListener("resize", resizeCanvas);
+  window.addEventListener("blur", () => {
+    state.keys = {};
+    state.micrometer.mouseTightening = false;
+  });
   window.addEventListener("keydown", (e) => {
+    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+      e.preventDefault();
+    }
     state.keys[e.code] = true;
+
     if (e.code === "Escape" && state.screen !== "TITLE") {
       state.screen = "TITLE";
-    } else if ((e.code === "Space" || e.code === "Enter") && state.screen === "TITLE") {
-      state.screen = "PLAYING";
+    } else if (e.code === "Space" || e.code === "Enter") {
+      if (state.screen === "TITLE") {
+        state.screen = "PLAYING";
+      } else if (state.screen === "VICTORY") {
+        state.hud.level += 1;
+        state.micrometer.gap = 125;
+        state.hud.gauge = 0.2;
+        resetMarble();
+        state.screen = "PLAYING";
+      } else if (state.screen === "GAME_OVER" || state.screen === "INSTRUCTIONS" || state.screen === "EXIT") {
+        state.hud.level = 1;
+        state.hud.score = 0;
+        state.hud.timer = 60;
+        state.hud.gauge = 0.25;
+        resetMarble();
+        state.screen = "TITLE";
+      }
     }
   });
   window.addEventListener("keyup", (e) => {
