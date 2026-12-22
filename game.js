@@ -11,7 +11,26 @@
     lastTime: 0,
     elapsed: 0,
     dpr: 1,
-    started: false,
+    screen: "TITLE", // "TITLE" | "PLAYING" | "INSTRUCTIONS" | "EXIT"
+    pointer: { x: -1, y: -1 },
+  };
+
+  const titleButtons = [
+    { id: "play", label: "PLAY", x: LOGICAL_WIDTH / 2, y: 435, w: 260, h: 58, hover: 0, color: "#2ec4b6", hoverColor: "#48cae4" },
+    { id: "instructions", label: "INSTRUCTIONS", x: LOGICAL_WIDTH / 2, y: 510, w: 260, h: 58, hover: 0, color: "#ffb703", hoverColor: "#ffd166" },
+    { id: "exit", label: "EXIT", x: LOGICAL_WIDTH / 2, y: 585, w: 260, h: 58, hover: 0, color: "#e76f51", hoverColor: "#f4a261" },
+  ];
+
+  const backButton = {
+    id: "back",
+    label: "BACK TO TITLE",
+    x: LOGICAL_WIDTH / 2,
+    y: 590,
+    w: 250,
+    h: 54,
+    hover: 0,
+    color: "#ffb703",
+    hoverColor: "#ffd166",
   };
 
   /**
@@ -28,11 +47,40 @@
   }
 
   /**
+   * Check if a logical point (px, py) is inside a centered button.
+   */
+  function isPointInButton(px, py, btn) {
+    return (
+      px >= btn.x - btn.w / 2 &&
+      px <= btn.x + btn.w / 2 &&
+      py >= btn.y - btn.h / 2 &&
+      py <= btn.y + btn.h / 2
+    );
+  }
+
+  /**
    * Update game logic for the current frame.
    * @param {number} dt - Delta time in seconds.
    */
   function update(dt) {
     state.elapsed += dt;
+
+    const lerpSpeed = Math.min(1, dt * 12);
+    let hoveringAny = false;
+
+    if (state.screen === "TITLE") {
+      for (const btn of titleButtons) {
+        const isHover = isPointInButton(state.pointer.x, state.pointer.y, btn);
+        if (isHover) hoveringAny = true;
+        btn.hover += ((isHover ? 1 : 0) - btn.hover) * lerpSpeed;
+      }
+    } else if (state.screen === "INSTRUCTIONS" || state.screen === "EXIT") {
+      const isHover = isPointInButton(state.pointer.x, state.pointer.y, backButton);
+      if (isHover) hoveringAny = true;
+      backButton.hover += ((isHover ? 1 : 0) - backButton.hover) * lerpSpeed;
+    }
+
+    canvas.style.cursor = hoveringAny ? "pointer" : "default";
   }
 
   /**
@@ -406,6 +454,245 @@
   }
 
   /**
+   * Draw a cartoon-arcade button with smooth hover scale, lift, and glow.
+   */
+  function drawArcadeButton(btn) {
+    const scale = 1 + btn.hover * 0.06;
+    const liftY = -btn.hover * 3;
+
+    ctx.save();
+    ctx.translate(btn.x, btn.y + liftY);
+    ctx.scale(scale, scale);
+
+    // Drop shadow
+    ctx.fillStyle = "rgba(15, 8, 4, 0.55)";
+    ctx.beginPath();
+    ctx.roundRect(-btn.w / 2, -btn.h / 2 + 6, btn.w, btn.h, 14);
+    ctx.fill();
+
+    // Button body
+    ctx.fillStyle = btn.hover > 0.35 ? btn.hoverColor : btn.color;
+    ctx.strokeStyle = "#1f0f05";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(-btn.w / 2, -btn.h / 2, btn.w, btn.h, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Top highlight strip
+    ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+    ctx.beginPath();
+    ctx.roundRect(-btn.w / 2 + 8, -btn.h / 2 + 5, btn.w - 16, 12, 6);
+    ctx.fill();
+
+    // Hover glow ring
+    if (btn.hover > 0.02) {
+      ctx.strokeStyle = `rgba(255, 248, 231, ${btn.hover * 0.85})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-btn.w / 2 - 4, -btn.h / 2 - 4, btn.w + 8, btn.h + 8, 17);
+      ctx.stroke();
+    }
+
+    // Label
+    ctx.font = "800 24px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#1f0f05";
+    ctx.strokeText(btn.label, 0, 1);
+    ctx.fillStyle = "#fff8e7";
+    ctx.fillText(btn.label, 0, 1);
+
+    ctx.restore();
+  }
+
+  /**
+   * Draw the Title Screen with animated micrometer emblem, game title, and buttons.
+   */
+  function drawTitleScreen() {
+    const cx = LOGICAL_WIDTH / 2;
+    const dialY = 175 + Math.sin(state.elapsed * 1.8) * 5;
+    const radius = 78;
+
+    // Animated micrometer/clockwork emblem
+    ctx.save();
+    ctx.translate(cx, dialY);
+
+    ctx.fillStyle = "rgba(22, 16, 12, 0.78)";
+    ctx.strokeStyle = "#ffb703";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius + 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = "#ffd166";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let i = 0; i < 24; i++) {
+      const angle = (i / 24) * Math.PI * 2;
+      const inner = i % 6 === 0 ? radius - 14 : radius - 8;
+      ctx.strokeStyle = i % 6 === 0 ? "#fff8e7" : "#d4a373";
+      ctx.lineWidth = i % 6 === 0 ? 3 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+      ctx.lineTo(Math.cos(angle) * (radius - 2), Math.sin(angle) * (radius - 2));
+      ctx.stroke();
+    }
+
+    const handAngle = state.elapsed * 1.2 - Math.PI / 2;
+    ctx.strokeStyle = "#2ec4b6";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(handAngle) * (radius - 18), Math.sin(handAngle) * (radius - 18));
+    ctx.stroke();
+
+    ctx.fillStyle = "#fff8e7";
+    ctx.beginPath();
+    ctx.arc(0, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Game Title Banner
+    const titleY = 315;
+    ctx.save();
+    ctx.font = "900 62px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = "#1f0f05";
+    ctx.strokeText("CUCKOO MICROMETER", cx, titleY);
+
+    const titleGrad = ctx.createLinearGradient(0, titleY - 30, 0, titleY + 30);
+    titleGrad.addColorStop(0, "#fff3b0");
+    titleGrad.addColorStop(0.5, "#ffd166");
+    titleGrad.addColorStop(1, "#fb8500");
+    ctx.fillStyle = titleGrad;
+    ctx.fillText("CUCKOO MICROMETER", cx, titleY);
+    ctx.restore();
+
+    // Subtitle
+    ctx.font = "700 18px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#1f0f05";
+    ctx.strokeText("PRECISION CLOCKWORK ARCADE", cx, 365);
+    ctx.fillStyle = "#a8dadc";
+    ctx.fillText("PRECISION CLOCKWORK ARCADE", cx, 365);
+
+    // Title buttons
+    for (const btn of titleButtons) {
+      drawArcadeButton(btn);
+    }
+  }
+
+  /**
+   * Draw the Instructions panel.
+   */
+  function drawInstructionsScreen() {
+    const cx = LOGICAL_WIDTH / 2;
+    const panelW = 680;
+    const panelH = 380;
+    const px = cx - panelW / 2;
+    const py = 140;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(31, 18, 10, 0.9)";
+    ctx.strokeStyle = "#ffb703";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(px, py, panelW, panelH, 20);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "800 38px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText("HOW TO PLAY", cx, py + 52);
+
+    const lines = [
+      "• Watch the cuckoo micrometer dial spin in the attic.",
+      "• Time your precision clicks when the hand hits target zones.",
+      "• Chain accurate strikes to build your clockwork combo!",
+      "• Press ESC anytime during gameplay to return to Title.",
+    ];
+    ctx.font = "500 22px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#fff8e7";
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, cx, py + 130 + idx * 52);
+    });
+
+    ctx.restore();
+    drawArcadeButton(backButton);
+  }
+
+  /**
+   * Draw the active gameplay placeholder screen.
+   */
+  function drawPlayingScreen() {
+    const cx = LOGICAL_WIDTH / 2;
+    const cy = LOGICAL_HEIGHT / 2;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(22, 16, 12, 0.78)";
+    ctx.strokeStyle = "#2ec4b6";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(cx - 280, cy - 85, 560, 170, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "800 34px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#2ec4b6";
+    ctx.fillText("GAMEPLAY READY", cx, cy - 22);
+
+    ctx.font = "500 20px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#fff8e7";
+    ctx.fillText("Press ESC to return to Title Screen", cx, cy + 28);
+    ctx.restore();
+  }
+
+  /**
+   * Draw the Exit screen.
+   */
+  function drawExitScreen() {
+    const cx = LOGICAL_WIDTH / 2;
+    const cy = LOGICAL_HEIGHT / 2 - 40;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(31, 18, 10, 0.9)";
+    ctx.strokeStyle = "#e76f51";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(cx - 300, cy - 90, 600, 180, 20);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "800 36px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText("THANKS FOR PLAYING!", cx, cy - 22);
+
+    ctx.font = "500 20px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#fff8e7";
+    ctx.fillText("You may close this tab or return to the title screen.", cx, cy + 28);
+    ctx.restore();
+
+    drawArcadeButton(backButton);
+  }
+
+  /**
    * Render the current frame onto the 1280x720 logical canvas.
    */
   function render() {
@@ -418,79 +705,15 @@
     // Clockmaker attic background
     drawAtticBackground(state.elapsed);
 
-    // Centerpiece: animated micrometer/clockwork dial
-    const cx = LOGICAL_WIDTH / 2;
-    const cy = LOGICAL_HEIGHT / 2 - 30;
-    const radius = 90;
-
-    ctx.save();
-    ctx.translate(cx, cy);
-
-    // Backdrop badge behind dial for crisp arcade readability
-    ctx.fillStyle = "rgba(22, 16, 12, 0.72)";
-    ctx.strokeStyle = "#ffb703";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius + 12, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Outer dial ring
-    ctx.strokeStyle = "#ffd166";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Tick marks around the dial
-    for (let i = 0; i < 24; i++) {
-      const angle = (i / 24) * Math.PI * 2;
-      const inner = i % 6 === 0 ? radius - 16 : radius - 9;
-      ctx.strokeStyle = i % 6 === 0 ? "#fff8e7" : "#d4a373";
-      ctx.lineWidth = i % 6 === 0 ? 3 : 1.5;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
-      ctx.lineTo(Math.cos(angle) * (radius - 2), Math.sin(angle) * (radius - 2));
-      ctx.stroke();
+    if (state.screen === "TITLE") {
+      drawTitleScreen();
+    } else if (state.screen === "INSTRUCTIONS") {
+      drawInstructionsScreen();
+    } else if (state.screen === "PLAYING") {
+      drawPlayingScreen();
+    } else if (state.screen === "EXIT") {
+      drawExitScreen();
     }
-
-    // Sweeping hand
-    const handAngle = state.elapsed * 1.2 - Math.PI / 2;
-    ctx.strokeStyle = "#2ec4b6";
-    ctx.lineWidth = 4;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(handAngle) * (radius - 22), Math.sin(handAngle) * (radius - 22));
-    ctx.stroke();
-
-    // Center pivot
-    ctx.fillStyle = "#fff8e7";
-    ctx.beginPath();
-    ctx.arc(0, 0, 6, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-
-    // Title text with arcade outline
-    ctx.font = "800 48px system-ui, -apple-system, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = "#1f0f05";
-    ctx.strokeText("CUCKOO MICROMETER", cx, cy + 145);
-    ctx.fillStyle = "#ffd166";
-    ctx.fillText("CUCKOO MICROMETER", cx, cy + 145);
-
-    // Subtitle / status
-    ctx.font = "600 20px system-ui, -apple-system, sans-serif";
-    const promptText = state.started
-      ? "Clockmaker Attic Ready — Phase 02"
-      : "Click or Press Space to Initialize";
-    ctx.lineWidth = 4;
-    ctx.strokeText(promptText, cx, cy + 192);
-    ctx.fillStyle = "#fff8e7";
-    ctx.fillText(promptText, cx, cy + 192);
 
     ctx.restore();
   }
@@ -512,17 +735,49 @@
     requestAnimationFrame(gameLoop);
   }
 
-  function handleStartInput() {
-    state.started = true;
+  /**
+   * Convert a pointer event into 1280x720 logical canvas coordinates.
+   */
+  function updatePointer(e) {
+    const rect = canvas.getBoundingClientRect();
+    state.pointer.x = ((e.clientX - rect.left) / rect.width) * LOGICAL_WIDTH;
+    state.pointer.y = ((e.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT;
+  }
+
+  function handlePointerDown(e) {
+    updatePointer(e);
+    const { x, y } = state.pointer;
+
+    if (state.screen === "TITLE") {
+      for (const btn of titleButtons) {
+        if (isPointInButton(x, y, btn)) {
+          if (btn.id === "play") state.screen = "PLAYING";
+          else if (btn.id === "instructions") state.screen = "INSTRUCTIONS";
+          else if (btn.id === "exit") state.screen = "EXIT";
+          break;
+        }
+      }
+    } else if (state.screen === "INSTRUCTIONS" || state.screen === "EXIT") {
+      if (isPointInButton(x, y, backButton)) {
+        state.screen = "TITLE";
+      }
+    }
   }
 
   window.addEventListener("resize", resizeCanvas);
   window.addEventListener("keydown", (e) => {
-    if (e.code === "Space" || e.code === "Enter") {
-      handleStartInput();
+    if (e.code === "Escape" && state.screen !== "TITLE") {
+      state.screen = "TITLE";
+    } else if ((e.code === "Space" || e.code === "Enter") && state.screen === "TITLE") {
+      state.screen = "PLAYING";
     }
   });
-  canvas.addEventListener("pointerdown", handleStartInput);
+  canvas.addEventListener("pointermove", updatePointer);
+  canvas.addEventListener("pointerleave", () => {
+    state.pointer.x = -1;
+    state.pointer.y = -1;
+  });
+  canvas.addEventListener("pointerdown", handlePointerDown);
 
   resizeCanvas();
   requestAnimationFrame(gameLoop);
