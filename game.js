@@ -19,6 +19,23 @@
       timer: 60,
       gauge: 0.5, // 0.0 to 1.0
     },
+    keys: {},
+    marble: {
+      x: 200,
+      y: 360,
+      vx: 140,
+      vy: 0,
+      radius: 18,
+      angle: 0,
+      onGround: false,
+    },
+    platforms: [
+      { x: 90, y: 460, w: 260, h: 24, type: "platform" },
+      { x: 350, y: 472, w: 220, h: 18, type: "bridge" },
+      { x: 570, y: 450, w: 220, h: 24, type: "platform" },
+      { x: 820, y: 390, w: 240, h: 24, type: "platform" },
+      { x: 60, y: 580, w: 1160, h: 32, type: "floor" },
+    ],
   };
 
   const titleButtons = [
@@ -64,6 +81,88 @@
     );
   }
 
+  const GRAVITY = 980;
+  const MOVE_ACCEL = 950;
+  const MAX_SPEED = 360;
+  const JUMP_VEL = -460;
+
+  /**
+   * Update marble 2D movement, gravity, rolling rotation, and platform/bridge collisions.
+   */
+  function updateMarble(dt) {
+    const m = state.marble;
+
+    // Horizontal input
+    let moveDir = 0;
+    if (state.keys["ArrowLeft"] || state.keys["KeyA"]) moveDir -= 1;
+    if (state.keys["ArrowRight"] || state.keys["KeyD"]) moveDir += 1;
+
+    if (moveDir !== 0) {
+      m.vx += moveDir * MOVE_ACCEL * dt;
+      m.vx = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, m.vx));
+    } else {
+      // Ground / air friction
+      const friction = m.onGround ? 0.88 : 0.98;
+      m.vx *= Math.pow(friction, dt * 60);
+      if (Math.abs(m.vx) < 2) m.vx = 0;
+    }
+
+    // Jump
+    if ((state.keys["Space"] || state.keys["ArrowUp"] || state.keys["KeyW"]) && m.onGround) {
+      m.vy = JUMP_VEL;
+      m.onGround = false;
+    }
+
+    // Apply gravity
+    m.vy += GRAVITY * dt;
+
+    // Integrate position
+    m.x += m.vx * dt;
+    m.y += m.vy * dt;
+    m.onGround = false;
+
+    // Screen side bounds
+    if (m.x - m.radius < 20) {
+      m.x = 20 + m.radius;
+      m.vx = Math.abs(m.vx) * 0.5;
+    } else if (m.x + m.radius > LOGICAL_WIDTH - 20) {
+      m.x = LOGICAL_WIDTH - 20 - m.radius;
+      m.vx = -Math.abs(m.vx) * 0.5;
+    }
+
+    // Collision with platforms & bridges (circle vs AABB)
+    for (const p of state.platforms) {
+      const closestX = Math.max(p.x, Math.min(m.x, p.x + p.w));
+      const closestY = Math.max(p.y, Math.min(m.y, p.y + p.h));
+      const dx = m.x - closestX;
+      const dy = m.y - closestY;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq < m.radius * m.radius) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const overlap = m.radius - dist;
+        const nx = dx / dist;
+        const ny = dy / dist;
+
+        m.x += nx * overlap;
+        m.y += ny * overlap;
+
+        // Landing on top
+        if (ny < -0.5 && m.vy > 0) {
+          m.vy = m.vy > 140 ? -m.vy * 0.3 : 0;
+          m.onGround = true;
+        } else if (ny > 0.5 && m.vy < 0) {
+          m.vy = 0;
+        } else if (Math.abs(nx) > 0.5) {
+          m.vx = -m.vx * 0.4;
+        }
+      }
+    }
+
+    // Update rolling angle based on horizontal velocity
+    m.angle += (m.vx * dt) / m.radius;
+  }
+
   /**
    * Update game logic for the current frame.
    * @param {number} dt - Delta time in seconds.
@@ -87,6 +186,7 @@
     } else if (state.screen === "PLAYING") {
       state.hud.timer = Math.max(0, state.hud.timer - dt);
       state.hud.gauge = 0.5 + Math.sin(state.elapsed * 2.2) * 0.35;
+      updateMarble(dt);
     }
 
     canvas.style.cursor = hoveringAny ? "pointer" : "default";
@@ -867,9 +967,105 @@
   }
 
   /**
-   * Draw the active gameplay screen with HUD.
+   * Draw wooden platforms and clockwork bridges.
+   */
+  function drawPlatforms() {
+    for (const p of state.platforms) {
+      if (p.type === "floor") continue; // Floorboards already drawn in attic background
+
+      ctx.save();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "#1f0f05";
+
+      if (p.type === "bridge") {
+        // Brass-rimmed suspension bridge
+        ctx.fillStyle = "#b5651d";
+        ctx.beginPath();
+        ctx.roundRect(p.x, p.y, p.w, p.h, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Bridge planks
+        ctx.strokeStyle = "#5c3317";
+        ctx.lineWidth = 2;
+        for (let bx = p.x + 22; bx < p.x + p.w - 10; bx += 22) {
+          ctx.beginPath();
+          ctx.moveTo(bx, p.y + 2);
+          ctx.lineTo(bx, p.y + p.h - 2);
+          ctx.stroke();
+        }
+      } else {
+        // Wooden platform with brass end-caps
+        ctx.fillStyle = "#8d491e";
+        ctx.beginPath();
+        ctx.roundRect(p.x, p.y, p.w, p.h, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffb703";
+        ctx.fillRect(p.x + 4, p.y + 3, 10, p.h - 6);
+        ctx.fillRect(p.x + p.w - 14, p.y + 3, 10, p.h - 6);
+      }
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Draw the rolling 2D cartoon-arcade marble with rotating swirl & specular shine.
+   */
+  function drawMarble() {
+    const m = state.marble;
+    ctx.save();
+    ctx.translate(m.x, m.y);
+
+    // Subtle shadow
+    ctx.fillStyle = "rgba(15, 8, 4, 0.35)";
+    ctx.beginPath();
+    ctx.arc(2, 4, m.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating body
+    ctx.save();
+    ctx.rotate(m.angle);
+
+    const grad = ctx.createRadialGradient(-5, -5, 2, 0, 0, m.radius);
+    grad.addColorStop(0, "#90e0ef");
+    grad.addColorStop(0.55, "#00b4d8");
+    grad.addColorStop(1, "#0077b6");
+
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = "#1f0f05";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, m.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner rolling swirl stripe
+    ctx.strokeStyle = "#ffd166";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(0, 0, m.radius * 0.55, -0.6, 1.4);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Fixed top-left specular highlight
+    ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+    ctx.beginPath();
+    ctx.ellipse(-6, -6, 5, 3, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /**
+   * Draw the active gameplay screen with HUD, platforms, bridges, and marble.
    */
   function drawPlayingScreen() {
+    drawPlatforms();
+    drawMarble();
     drawHUD();
 
     // Subtle bottom hint
@@ -878,7 +1074,7 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "rgba(255, 248, 231, 0.75)";
-    ctx.fillText("Press ESC to return to Title", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 24);
+    ctx.fillText("A/D or ←/→ to Roll • W/↑/Space to Jump • ESC for Title", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 24);
     ctx.restore();
   }
 
@@ -986,11 +1182,15 @@
 
   window.addEventListener("resize", resizeCanvas);
   window.addEventListener("keydown", (e) => {
+    state.keys[e.code] = true;
     if (e.code === "Escape" && state.screen !== "TITLE") {
       state.screen = "TITLE";
     } else if ((e.code === "Space" || e.code === "Enter") && state.screen === "TITLE") {
       state.screen = "PLAYING";
     }
+  });
+  window.addEventListener("keyup", (e) => {
+    state.keys[e.code] = false;
   });
   canvas.addEventListener("pointermove", updatePointer);
   canvas.addEventListener("pointerleave", () => {
