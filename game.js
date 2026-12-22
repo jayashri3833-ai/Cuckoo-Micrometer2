@@ -56,6 +56,11 @@
       { pivotX: 410, pivotY: 110, length: 215, speed: 2.0, phase: 0, maxAngle: 0.42, bobR: 20, x: 410, y: 325 },
       { pivotX: 840, pivotY: 110, length: 215, speed: 2.0, phase: Math.PI, maxAngle: 0.42, bobR: 20, x: 840, y: 325 },
     ],
+    cuckooWeights: [
+      { x: 495, baseY: 315, amp: 55, speed: 2.1, phase: 0.0, w: 26, h: 46, y: 315 },
+      { x: 640, baseY: 300, amp: 65, speed: 2.7, phase: 1.9, w: 26, h: 46, y: 300 },
+      { x: 785, baseY: 315, amp: 55, speed: 1.8, phase: 3.7, w: 26, h: 46, y: 315 },
+    ],
   };
 
   const titleButtons = [
@@ -210,6 +215,26 @@
           m.vx = (dx >= 0 ? 1 : -1) * 260;
           m.vy = -190;
           state.feedback = { text: "TIMING! WATCH THE SWING", color: "#e76f51", timer: 1.2 };
+          break;
+        }
+      }
+    }
+
+    // Level 3+: Update & check unsynchronized cuckoo weights
+    if (state.hud.level >= 3) {
+      for (const cw of state.cuckooWeights) {
+        cw.y = cw.baseY + Math.sin(state.elapsed * cw.speed + cw.phase) * cw.amp;
+
+        const closestX = Math.max(cw.x - cw.w / 2, Math.min(m.x, cw.x + cw.w / 2));
+        const closestY = Math.max(cw.y - cw.h / 2, Math.min(m.y, cw.y + cw.h / 2));
+        const dx = m.x - closestX;
+        const dy = m.y - closestY;
+        const fairR = m.radius - 2;
+        if (m.hitCooldown <= 0 && dx * dx + dy * dy < fairR * fairR) {
+          m.hitCooldown = 0.45;
+          m.vx = (m.x >= cw.x ? 1 : -1) * 250;
+          m.vy = -180;
+          state.feedback = { text: "DODGE THE CUCKOO WEIGHTS!", color: "#e76f51", timer: 1.2 };
           break;
         }
       }
@@ -1464,17 +1489,76 @@
   }
 
   /**
+   * Draw unsynchronized moving cuckoo weights for Level 3+.
+   */
+  function drawCuckooWeights() {
+    if (state.hud.level < 3) return;
+
+    for (const cw of state.cuckooWeights) {
+      ctx.save();
+      // Hanging brass chain
+      ctx.strokeStyle = "#d9a441";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(cw.x, 34);
+      ctx.lineTo(cw.x, cw.y - cw.h / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Cuckoo weight body
+      ctx.fillStyle = "#b5651d";
+      ctx.strokeStyle = "#1f0f05";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.roundRect(cw.x - cw.w / 2, cw.y - cw.h / 2, cw.w, cw.h, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Brass cap & band
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(cw.x - cw.w / 2 + 3, cw.y - cw.h / 2 + 4, cw.w - 6, 7);
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Draw Level 3: Cuckoo Challenge banner.
+   */
+  function drawLevel3Banner() {
+    if (state.hud.level < 3) return;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(22, 13, 8, 0.85)";
+    ctx.strokeStyle = "#ffd166";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(LOGICAL_WIDTH / 2 - 310, 96, 620, 40, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "700 16px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText("LEVEL 3: CUCKOO CHALLENGE  —  Dodge the unsynchronized cuckoo weights!", LOGICAL_WIDTH / 2, 116);
+    ctx.restore();
+  }
+
+  /**
    * Draw the active gameplay screen with HUD, platforms, bridges, and marble.
    */
   function drawPlayingScreen() {
     drawPlatforms();
     drawMicrometer();
     drawPendulums();
+    drawCuckooWeights();
     drawMarble();
     drawGoalAndFeedback();
     drawHUD();
     drawLevel1Guide();
     drawLevel2Banner();
+    drawLevel3Banner();
 
     // Subtle bottom hint
     ctx.save();
