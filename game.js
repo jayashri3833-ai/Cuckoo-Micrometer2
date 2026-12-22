@@ -170,6 +170,18 @@
     hoverColor: "#48cae4",
   };
 
+  const restartButton = {
+    id: "restart",
+    label: "RESTART",
+    x: LOGICAL_WIDTH / 2 - 145,
+    y: 560,
+    w: 240,
+    h: 54,
+    hover: 0,
+    color: "#2ec4b6",
+    hoverColor: "#48cae4",
+  };
+
   /**
    * Resize the canvas backing store to match the display size and devicePixelRatio
    * while keeping a fixed 1280x720 logical coordinate space.
@@ -439,18 +451,21 @@
     } else if (state.screen === "PLAYING") {
       state.micrometer.mouseTightening = true;
     } else if (state.screen === "VICTORY") {
-      const isHover = isPointInButton(state.pointer.x, state.pointer.y, nextLevelButton);
-      if (isHover) hoveringAny = true;
-      nextLevelButton.hover += ((isHover ? 1 : 0) - nextLevelButton.hover) * lerpSpeed;
-    } else if (state.screen === "VICTORY") {
       if (isPointInButton(x, y, nextLevelButton)) {
+        audio.playClick();
         state.hud.level += 1;
         state.micrometer.gap = 125;
         state.hud.gauge = 0.2;
         resetMarble();
         state.screen = "PLAYING";
       }
-    } else if (state.screen === "INSTRUCTIONS" || state.screen === "EXIT" || state.screen === "GAME_OVER") {
+    } else if (state.screen === "GAME_OVER") {
+      const hoverRestart = isPointInButton(state.pointer.x, state.pointer.y, restartButton);
+      const hoverBack = isPointInButton(state.pointer.x, state.pointer.y, backButton);
+      if (hoverRestart || hoverBack) hoveringAny = true;
+      restartButton.hover += ((hoverRestart ? 1 : 0) - restartButton.hover) * lerpSpeed;
+      backButton.hover += ((hoverBack ? 1 : 0) - backButton.hover) * lerpSpeed;
+    } else if (state.screen === "INSTRUCTIONS" || state.screen === "EXIT") {
       const isHover = isPointInButton(state.pointer.x, state.pointer.y, backButton);
       if (isHover) hoveringAny = true;
       backButton.hover += ((isHover ? 1 : 0) - backButton.hover) * lerpSpeed;
@@ -1865,7 +1880,11 @@
     ctx.fillText(`Final Score: ${state.hud.score}   •   Level: ${state.hud.level}`, cx, cy + 40);
     ctx.restore();
 
+    restartButton.x = LOGICAL_WIDTH / 2 - 145;
+    restartButton.y = 560;
+    backButton.x = LOGICAL_WIDTH / 2 + 145;
     backButton.y = 560;
+    drawArcadeButton(restartButton);
     drawArcadeButton(backButton);
   }
 
@@ -1955,18 +1974,21 @@
     } else if (state.screen === "PLAYING") {
       state.micrometer.mouseTightening = true;
     } else if (state.screen === "VICTORY") {
-      const isHover = isPointInButton(state.pointer.x, state.pointer.y, nextLevelButton);
-      if (isHover) hoveringAny = true;
-      nextLevelButton.hover += ((isHover ? 1 : 0) - nextLevelButton.hover) * lerpSpeed;
-    } else if (state.screen === "VICTORY") {
       if (isPointInButton(x, y, nextLevelButton)) {
+        audio.playClick();
         state.hud.level += 1;
         state.micrometer.gap = 125;
         state.hud.gauge = 0.2;
         resetMarble();
         state.screen = "PLAYING";
       }
-    } else if (state.screen === "INSTRUCTIONS" || state.screen === "EXIT" || state.screen === "GAME_OVER") {
+    } else if (state.screen === "GAME_OVER") {
+      const hoverRestart = isPointInButton(state.pointer.x, state.pointer.y, restartButton);
+      const hoverBack = isPointInButton(state.pointer.x, state.pointer.y, backButton);
+      if (hoverRestart || hoverBack) hoveringAny = true;
+      restartButton.hover += ((hoverRestart ? 1 : 0) - restartButton.hover) * lerpSpeed;
+      backButton.hover += ((hoverBack ? 1 : 0) - backButton.hover) * lerpSpeed;
+    } else if (state.screen === "INSTRUCTIONS" || state.screen === "EXIT") {
       if (isPointInButton(x, y, backButton)) {
         state.hud.level = 1;
         state.hud.score = 0;
