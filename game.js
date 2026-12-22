@@ -339,7 +339,11 @@
 
     // Goal pad on the right platform: marble delivery & level completion
     if (m.x >= 960 && m.y <= 395 && m.onGround) {
-      state.hud.score += 250;
+      const timeBonus = Math.round(state.hud.timer * 5);
+      const pressureBonus = Math.round((1 - state.hud.gauge) * 150);
+      const deliveryBonus = 250;
+      state.hud.score += deliveryBonus + timeBonus + pressureBonus;
+      state.levelSummary = { deliveryBonus, timeBonus, pressureBonus };
       state.hud.timer = Math.min(99, state.hud.timer + 15);
       nextLevelButton.label = `CONTINUE TO LEVEL ${state.hud.level + 1}`;
       audio.playVictory();
@@ -1813,13 +1817,18 @@
     ctx.fillStyle = "#ffd166";
     ctx.fillText(`LEVEL ${state.hud.level} COMPLETE!`, cx, cy - 58);
 
-    ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+    ctx.font = "700 20px system-ui, -apple-system, sans-serif";
     ctx.fillStyle = "#2ec4b6";
-    ctx.fillText("MARBLE DELIVERED!  +250 PTS", cx, cy - 8);
+    const sum = state.levelSummary || { deliveryBonus: 250, timeBonus: 0, pressureBonus: 0 };
+    ctx.fillText(
+      `Delivery: +${sum.deliveryBonus}  •  Time: +${sum.timeBonus}  •  Pressure: +${sum.pressureBonus}`,
+      cx,
+      cy - 8
+    );
 
-    ctx.font = "600 20px system-ui, -apple-system, sans-serif";
+    ctx.font = "800 24px system-ui, -apple-system, sans-serif";
     ctx.fillStyle = "#fff8e7";
-    ctx.fillText(`Score: ${state.hud.score}   •   Time Bonus: +15s`, cx, cy + 42);
+    ctx.fillText(`FINAL SCORE: ${state.hud.score}`, cx, cy + 42);
     ctx.restore();
 
     drawArcadeButton(nextLevelButton);
