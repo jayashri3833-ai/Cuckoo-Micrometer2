@@ -295,14 +295,14 @@
     if (deltaGap !== 0) {
       mic.gap = Math.max(mic.minGap, Math.min(mic.maxGap, mic.gap + deltaGap));
       mic.thimbleAngle += deltaGap * 0.12;
-      // Pressure increases during micrometer operations
-      const buildRate = deltaGap < 0 ? 0.38 : 0.16;
+      // Gradual pressure increase during micrometer operations
+      const buildRate = deltaGap < 0 ? 0.22 : 0.08;
       state.hud.gauge = Math.min(1, state.hud.gauge + buildRate * dt);
     } else {
-      // Slowly vent pressure when idle; in Level 4+ tight jaws build gentle chamber pressure
-      let ventRate = mic.gap < 50 ? -0.05 : -0.22;
+      // Smooth pressure recovery when idle; gentle chamber pressure in Level 4+ when tight
+      let ventRate = mic.gap < 50 ? -0.10 : -0.28;
       if (state.hud.level >= 4) {
-        ventRate = mic.gap < 75 ? 0.035 : -0.25;
+        ventRate = mic.gap < 75 ? 0.02 : -0.28;
       }
       state.hud.gauge = Math.max(0.05, Math.min(1, state.hud.gauge + ventRate * dt));
     }
