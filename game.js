@@ -36,6 +36,15 @@
       { x: 820, y: 390, w: 240, h: 24, type: "platform" },
       { x: 60, y: 580, w: 1160, h: 32, type: "floor" },
     ],
+    micrometer: {
+      x: 640,
+      y: 355,
+      gap: 110,      // Distance between left & right nodes (36..180)
+      minGap: 36,
+      maxGap: 180,
+      thimbleAngle: 0,
+      mouseTightening: false,
+    },
   };
 
   const titleButtons = [
@@ -164,6 +173,31 @@
   }
 
   /**
+   * Update the two-node micrometer screw-thimbles via keyboard & mouse,
+   * and sync the central pressure gauge.
+   */
+  function updateMicrometer(dt) {
+    const mic = state.micrometer;
+    const adjustSpeed = 120; // px per second
+    let deltaGap = 0;
+
+    // Keyboard: W/Up opens, S/Down closes
+    if (state.keys["KeyW"] || state.keys["ArrowUp"]) deltaGap += adjustSpeed * dt;
+    if (state.keys["KeyS"] || state.keys["ArrowDown"]) deltaGap -= adjustSpeed * dt;
+
+    // Mouse: Left-click hold tightens (closes)
+    if (mic.mouseTightening) deltaGap -= adjustSpeed * 1.15 * dt;
+
+    if (deltaGap !== 0) {
+      mic.gap = Math.max(mic.minGap, Math.min(mic.maxGap, mic.gap + deltaGap));
+      mic.thimbleAngle += deltaGap * 0.12;
+    }
+
+    // Sync pressure gauge (0 = wide open, 1 = fully tight)
+    state.hud.gauge = 1 - (mic.gap - mic.minGap) / (mic.maxGap - mic.minGap);
+  }
+
+  /**
    * Update game logic for the current frame.
    * @param {number} dt - Delta time in seconds.
    */
@@ -179,14 +213,16 @@
         if (isHover) hoveringAny = true;
         btn.hover += ((isHover ? 1 : 0) - btn.hover) * lerpSpeed;
       }
+    } else if (state.screen === "PLAYING") {
+      state.micrometer.mouseTightening = true;
     } else if (state.screen === "INSTRUCTIONS" || state.screen === "EXIT") {
       const isHover = isPointInButton(state.pointer.x, state.pointer.y, backButton);
       if (isHover) hoveringAny = true;
       backButton.hover += ((isHover ? 1 : 0) - backButton.hover) * lerpSpeed;
     } else if (state.screen === "PLAYING") {
       state.hud.timer = Math.max(0, state.hud.timer - dt);
-      state.hud.gauge = 0.5 + Math.sin(state.elapsed * 2.2) * 0.35;
       updateMarble(dt);
+      updateMicrometer(dt);
     }
 
     canvas.style.cursor = hoveringAny ? "pointer" : "default";
@@ -1061,10 +1097,96 @@
   }
 
   /**
+   * Draw the two-node micrometer with adjustable brass screw-thimbles.
+   */
+  function drawMicrometer() {
+    const mic = state.micrometer;
+    const halfGap = mic.gap / 2;
+    const leftX = mic.x - halfGap;
+    const rightX = mic.x + halfGap;
+    const y = mic.y;
+
+    ctx.save();
+    ctx.strokeStyle = "#1f0f05";
+    ctx.lineWidth = 3.5;
+
+    // Connecting brass U-frame / rail underneath the two nodes
+    ctx.strokeStyle = "#b5651d";
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(mic.x - 160, y);
+    ctx.lineTo(mic.x - 160, y + 68);
+    ctx.lineTo(mic.x + 160, y + 68);
+    ctx.lineTo(mic.x + 160, y);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#1f0f05";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Helper to draw each node + screw-thimble
+    function drawNode(nodeX, dir) {
+      // dir = -1 for left node, +1 for right node
+      ctx.save();
+
+      // Threaded spindle rod
+      ctx.fillStyle = "#adb5bd";
+      ctx.strokeStyle = "#1f0f05";
+      ctx.lineWidth = 3;
+      const rodX = dir < 0 ? nodeX - 70 : nodeX;
+      ctx.fillRect(rodX, y - 9, 70, 18);
+      ctx.strokeRect(rodX, y - 9, 70, 18);
+
+      // Node anvil / jaw face
+      ctx.fillStyle = "#ffd166";
+      const jawX = dir < 0 ? nodeX - 16 : nodeX;
+      ctx.beginPath();
+      ctx.roundRect(jawX, y - 24, 16, 48, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Knurled screw-thimble
+      const thimbleX = dir < 0 ? nodeX - 130 : nodeX + 60;
+      ctx.fillStyle = "#fb8500";
+      ctx.beginPath();
+      ctx.roundRect(thimbleX, y - 20, 70, 40, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Animated knurl lines on thimble
+      ctx.strokeStyle = "#1f0f05";
+      ctx.lineWidth = 2;
+      const offset = ((mic.thimbleAngle * 8) % 10 + 10) % 10;
+      for (let kx = thimbleX + 8 + offset; kx < thimbleX + 64; kx += 10) {
+        ctx.beginPath();
+        ctx.moveTo(kx, y - 16);
+        ctx.lineTo(kx, y + 16);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    drawNode(leftX, -1);
+    drawNode(rightX, 1);
+
+    // Gap readout label above micrometer
+    ctx.font = "700 14px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText(`JAW GAP: ${Math.round(mic.gap)}px`, mic.x, y - 38);
+
+    ctx.restore();
+  }
+
+  /**
    * Draw the active gameplay screen with HUD, platforms, bridges, and marble.
    */
   function drawPlayingScreen() {
     drawPlatforms();
+    drawMicrometer();
     drawMarble();
     drawHUD();
 
@@ -1074,7 +1196,11 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "rgba(255, 248, 231, 0.75)";
-    ctx.fillText("A/D or ←/→ to Roll • W/↑/Space to Jump • ESC for Title", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 24);
+    ctx.fillText(
+      "A/D or ←/→ Roll • W/S or ↑/↓ or Wheel: Thimbles • Click/Hold: Tighten • ESC: Title",
+      LOGICAL_WIDTH / 2,
+      LOGICAL_HEIGHT - 24
+    );
     ctx.restore();
   }
 
@@ -1173,6 +1299,8 @@
           break;
         }
       }
+    } else if (state.screen === "PLAYING") {
+      state.micrometer.mouseTightening = true;
     } else if (state.screen === "INSTRUCTIONS" || state.screen === "EXIT") {
       if (isPointInButton(x, y, backButton)) {
         state.screen = "TITLE";
@@ -1198,6 +1326,21 @@
     state.pointer.y = -1;
   });
   canvas.addEventListener("pointerdown", handlePointerDown);
+  window.addEventListener("pointerup", () => {
+    state.micrometer.mouseTightening = false;
+  });
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      if (state.screen !== "PLAYING") return;
+      e.preventDefault();
+      const mic = state.micrometer;
+      const step = e.deltaY > 0 ? -10 : 10;
+      mic.gap = Math.max(mic.minGap, Math.min(mic.maxGap, mic.gap + step));
+      mic.thimbleAngle += step * 0.12;
+    },
+    { passive: false }
+  );
 
   resizeCanvas();
   requestAnimationFrame(gameLoop);
