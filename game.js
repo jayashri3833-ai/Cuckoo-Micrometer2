@@ -88,7 +88,8 @@
     lastTime: 0,
     elapsed: 0,
     dpr: 1,
-    screen: "TITLE", // "TITLE" | "PLAYING" | "INSTRUCTIONS" | "EXIT"
+    screen: "TITLE", // "TITLE" | "LEVEL_SELECT" | "PLAYING" | "INSTRUCTIONS" | "EXIT" | "VICTORY" | "GAME_OVER"
+    unlockedLevel: 1,
     pointer: { x: -1, y: -1 },
     hud: {
       level: 1,
@@ -170,7 +171,13 @@
     hoverColor: "#48cae4",
   };
 
-  const restartButton = {
+  const levelButtons = [
+    { level: 1, name: "Clockmaker's Beginning", x: 240, y: 270, w: 230, h: 115, hover: 0 },
+    { level: 2, name: "Pendulum Passage", x: 505, y: 270, w: 230, h: 115, hover: 0 },
+    { level: 3, name: "Cuckoo Challenge", x: 770, y: 270, w: 230, h: 115, hover: 0 },
+    { level: 4, name: "Pressure Chamber", x: 1035, y: 270, w: 230, h: 115, hover: 0 },
+    { level: 5, name: "Grand Clock Finale", x: 640, y: 420, w: 280, h: 115, hover: 0 },
+  ];
     id: "restart",
     label: "RESTART",
     x: LOGICAL_WIDTH / 2 - 145,
@@ -356,6 +363,7 @@
       const deliveryBonus = 250;
       state.hud.score += deliveryBonus + timeBonus + pressureBonus;
       state.levelSummary = { deliveryBonus, timeBonus, pressureBonus };
+      state.unlockedLevel = Math.max(state.unlockedLevel, Math.min(5, state.hud.level + 1));
       state.hud.timer = Math.min(99, state.hud.timer + 15);
       nextLevelButton.label = `CONTINUE TO LEVEL ${state.hud.level + 1}`;
       audio.playVictory();
@@ -448,6 +456,34 @@
         if (isHover) hoveringAny = true;
         btn.hover += ((isHover ? 1 : 0) - btn.hover) * lerpSpeed;
       }
+    } else if (state.screen === "LEVEL_SELECT") {
+      for (const lb of levelButtons) {
+        const unlocked = lb.level <= state.unlockedLevel;
+        const isHover = unlocked && isPointInButton(state.pointer.x, state.pointer.y, lb);
+        if (isHover) hoveringAny = true;
+        lb.hover += ((isHover ? 1 : 0) - lb.hover) * lerpSpeed;
+      }
+      const hoverBack = isPointInButton(state.pointer.x, state.pointer.y, backButton);
+      if (hoverBack) hoveringAny = true;
+      backButton.hover += ((hoverBack ? 1 : 0) - backButton.hover) * lerpSpeed;
+    } else if (state.screen === "LEVEL_SELECT") {
+      for (const lb of levelButtons) {
+        if (lb.level <= state.unlockedLevel && isPointInButton(x, y, lb)) {
+          audio.playClick();
+          state.hud.level = lb.level;
+          state.hud.score = 0;
+          state.hud.timer = 60;
+          state.hud.gauge = 0.25;
+          state.micrometer.gap = 110;
+          resetMarble();
+          state.screen = "PLAYING";
+          break;
+        }
+      }
+      if (isPointInButton(x, y, backButton)) {
+        audio.playClick();
+        state.screen = "TITLE";
+      }
     } else if (state.screen === "PLAYING") {
       state.micrometer.mouseTightening = true;
     } else if (state.screen === "VICTORY") {
@@ -469,6 +505,24 @@
       const isHover = isPointInButton(state.pointer.x, state.pointer.y, backButton);
       if (isHover) hoveringAny = true;
       backButton.hover += ((isHover ? 1 : 0) - backButton.hover) * lerpSpeed;
+    } else if (state.screen === "LEVEL_SELECT") {
+      for (const lb of levelButtons) {
+        if (lb.level <= state.unlockedLevel && isPointInButton(x, y, lb)) {
+          audio.playClick();
+          state.hud.level = lb.level;
+          state.hud.score = 0;
+          state.hud.timer = 60;
+          state.hud.gauge = 0.25;
+          state.micrometer.gap = 110;
+          resetMarble();
+          state.screen = "PLAYING";
+          break;
+        }
+      }
+      if (isPointInButton(x, y, backButton)) {
+        audio.playClick();
+        state.screen = "TITLE";
+      }
     } else if (state.screen === "PLAYING") {
       state.hud.timer = Math.max(0, state.hud.timer - dt);
       if (state.hud.timer <= 0) {
@@ -1026,6 +1080,59 @@
     ctx.fillText(text, x + w / 2, y + 1);
     ctx.restore();
     return w;
+  }
+
+  /**
+   * Draw the 5-level selection screen with locked and unlocked indicators.
+   */
+  function drawLevelSelectScreen() {
+    const cx = LOGICAL_WIDTH / 2;
+
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "900 44px system-ui, -apple-system, sans-serif";
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = "#1f0f05";
+    ctx.strokeText("SELECT LEVEL", cx, 125);
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText("SELECT LEVEL", cx, 125);
+
+    for (const lb of levelButtons) {
+      const unlocked = lb.level <= state.unlockedLevel;
+      const scale = 1 + lb.hover * 0.05;
+
+      ctx.save();
+      ctx.translate(lb.x, lb.y - lb.hover * 3);
+      ctx.scale(scale, scale);
+
+      ctx.fillStyle = unlocked ? "rgba(31, 18, 10, 0.92)" : "rgba(20, 14, 10, 0.72)";
+      ctx.strokeStyle = unlocked ? (lb.hover > 0.3 ? "#48cae4" : "#2ec4b6") : "#5c4738";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(-lb.w / 2, -lb.h / 2, lb.w, lb.h, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = "800 22px system-ui, -apple-system, sans-serif";
+      ctx.fillStyle = unlocked ? "#ffd166" : "#8b7868";
+      ctx.fillText(`LEVEL ${lb.level}`, 0, -24);
+
+      ctx.font = "600 15px system-ui, -apple-system, sans-serif";
+      ctx.fillStyle = unlocked ? "#fff8e7" : "#6e5d4f";
+      ctx.fillText(lb.name, 0, 6);
+
+      ctx.font = "700 13px system-ui, -apple-system, sans-serif";
+      ctx.fillStyle = unlocked ? "#2ec4b6" : "#e76f51";
+      ctx.fillText(unlocked ? "UNLOCKED • CLICK TO PLAY" : "🔒 LOCKED", 0, 34);
+
+      ctx.restore();
+    }
+
+    ctx.restore();
+    backButton.x = cx;
+    backButton.y = 585;
+    drawArcadeButton(backButton);
   }
 
   /**
@@ -1903,8 +2010,28 @@
 
     if (state.screen === "TITLE") {
       drawTitleScreen();
+    } else if (state.screen === "LEVEL_SELECT") {
+      drawLevelSelectScreen();
     } else if (state.screen === "INSTRUCTIONS") {
       drawInstructionsScreen();
+    } else if (state.screen === "LEVEL_SELECT") {
+      for (const lb of levelButtons) {
+        if (lb.level <= state.unlockedLevel && isPointInButton(x, y, lb)) {
+          audio.playClick();
+          state.hud.level = lb.level;
+          state.hud.score = 0;
+          state.hud.timer = 60;
+          state.hud.gauge = 0.25;
+          state.micrometer.gap = 110;
+          resetMarble();
+          state.screen = "PLAYING";
+          break;
+        }
+      }
+      if (isPointInButton(x, y, backButton)) {
+        audio.playClick();
+        state.screen = "TITLE";
+      }
     } else if (state.screen === "PLAYING") {
       drawPlayingScreen();
     } else if (state.screen === "EXIT") {
@@ -1965,11 +2092,29 @@
       for (const btn of titleButtons) {
         if (isPointInButton(x, y, btn)) {
           audio.playClick();
-          if (btn.id === "play") state.screen = "PLAYING";
+          if (btn.id === "play") state.screen = "LEVEL_SELECT";
           else if (btn.id === "instructions") state.screen = "INSTRUCTIONS";
           else if (btn.id === "exit") state.screen = "EXIT";
           break;
         }
+      }
+    } else if (state.screen === "LEVEL_SELECT") {
+      for (const lb of levelButtons) {
+        if (lb.level <= state.unlockedLevel && isPointInButton(x, y, lb)) {
+          audio.playClick();
+          state.hud.level = lb.level;
+          state.hud.score = 0;
+          state.hud.timer = 60;
+          state.hud.gauge = 0.25;
+          state.micrometer.gap = 110;
+          resetMarble();
+          state.screen = "PLAYING";
+          break;
+        }
+      }
+      if (isPointInButton(x, y, backButton)) {
+        audio.playClick();
+        state.screen = "TITLE";
       }
     } else if (state.screen === "PLAYING") {
       state.micrometer.mouseTightening = true;
