@@ -28,6 +28,7 @@
       radius: 18,
       angle: 0,
       onGround: false,
+      hitCooldown: 0,
     },
     platforms: [
       { x: 90, y: 460, w: 260, h: 24, type: "platform" },
@@ -192,6 +193,7 @@
 
     // Update rolling angle based on horizontal velocity
     m.angle += (m.vx * dt) / m.radius;
+    if (m.hitCooldown > 0) m.hitCooldown = Math.max(0, m.hitCooldown - dt);
 
     // Level 2+: Update & check swinging pendulum obstacles
     if (state.hud.level >= 2) {
@@ -202,10 +204,12 @@
 
         const dx = m.x - p.x;
         const dy = m.y - p.y;
-        const minDist = m.radius + p.bobR;
-        if (dx * dx + dy * dy < minDist * minDist) {
-          state.feedback = { text: "WATCH THE PENDULUM!", color: "#e76f51", timer: 1.4 };
-          resetMarble();
+        const fairHitR = m.radius + p.bobR - 3; // Forgiving outer-edge hitbox
+        if (m.hitCooldown <= 0 && dx * dx + dy * dy < fairHitR * fairHitR) {
+          m.hitCooldown = 0.45;
+          m.vx = (dx >= 0 ? 1 : -1) * 260;
+          m.vy = -190;
+          state.feedback = { text: "TIMING! WATCH THE SWING", color: "#e76f51", timer: 1.2 };
           break;
         }
       }
@@ -1391,6 +1395,15 @@
 
     for (const p of state.pendulums) {
       ctx.save();
+      // Predictable swing-arc guide
+      ctx.strokeStyle = "rgba(255, 209, 102, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.arc(p.pivotX, p.pivotY, p.length, Math.PI / 2 - p.maxAngle, Math.PI / 2 + p.maxAngle);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
       // Pivot bracket
       ctx.fillStyle = "#8d491e";
       ctx.strokeStyle = "#1f0f05";
