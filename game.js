@@ -51,6 +51,10 @@
       color: "#ffd166",
       timer: 0,
     },
+    pendulums: [
+      { pivotX: 410, pivotY: 110, length: 215, speed: 2.0, phase: 0, maxAngle: 0.42, bobR: 20, x: 410, y: 325 },
+      { pivotX: 840, pivotY: 110, length: 215, speed: 2.0, phase: Math.PI, maxAngle: 0.42, bobR: 20, x: 840, y: 325 },
+    ],
   };
 
   const titleButtons = [
@@ -188,6 +192,24 @@
 
     // Update rolling angle based on horizontal velocity
     m.angle += (m.vx * dt) / m.radius;
+
+    // Level 2+: Update & check swinging pendulum obstacles
+    if (state.hud.level >= 2) {
+      for (const p of state.pendulums) {
+        const a = Math.sin(state.elapsed * p.speed + p.phase) * p.maxAngle;
+        p.x = p.pivotX + Math.sin(a) * p.length;
+        p.y = p.pivotY + Math.cos(a) * p.length;
+
+        const dx = m.x - p.x;
+        const dy = m.y - p.y;
+        const minDist = m.radius + p.bobR;
+        if (dx * dx + dy * dy < minDist * minDist) {
+          state.feedback = { text: "WATCH THE PENDULUM!", color: "#e76f51", timer: 1.4 };
+          resetMarble();
+          break;
+        }
+      }
+    }
 
     // Check accurate bridge calibration when marble crosses the micrometer center
     const mic = state.micrometer;
@@ -1362,15 +1384,84 @@
   }
 
   /**
+   * Draw swinging brass pendulum obstacles for Level 2+.
+   */
+  function drawPendulums() {
+    if (state.hud.level < 2) return;
+
+    for (const p of state.pendulums) {
+      ctx.save();
+      // Pivot bracket
+      ctx.fillStyle = "#8d491e";
+      ctx.strokeStyle = "#1f0f05";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(p.pivotX, p.pivotY, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Brass rod
+      ctx.strokeStyle = "#ffd166";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(p.pivotX, p.pivotY);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+
+      // Pendulum bob
+      ctx.fillStyle = "#e76f51";
+      ctx.strokeStyle = "#1f0f05";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.bobR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner brass ring on bob
+      ctx.strokeStyle = "#ffd166";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.bobR * 0.55, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Draw Level 2: Pendulum Passage banner.
+   */
+  function drawLevel2Banner() {
+    if (state.hud.level !== 2) return;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(22, 13, 8, 0.85)";
+    ctx.strokeStyle = "#e76f51";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(LOGICAL_WIDTH / 2 - 310, 96, 620, 40, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "700 16px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText("LEVEL 2: PENDULUM PASSAGE  —  Time your roll past the swinging pendulums!", LOGICAL_WIDTH / 2, 116);
+    ctx.restore();
+  }
+
+  /**
    * Draw the active gameplay screen with HUD, platforms, bridges, and marble.
    */
   function drawPlayingScreen() {
     drawPlatforms();
     drawMicrometer();
+    drawPendulums();
     drawMarble();
     drawGoalAndFeedback();
     drawHUD();
     drawLevel1Guide();
+    drawLevel2Banner();
 
     // Subtle bottom hint
     ctx.save();
