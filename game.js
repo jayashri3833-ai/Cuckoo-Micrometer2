@@ -31,8 +31,8 @@
     },
     platforms: [
       { x: 90, y: 460, w: 260, h: 24, type: "platform" },
-      { x: 350, y: 472, w: 220, h: 18, type: "bridge" },
-      { x: 570, y: 450, w: 220, h: 24, type: "platform" },
+      { id: "leftBridge", x: 435, y: 355, w: 150, h: 12, type: "mechBridge" },
+      { id: "rightBridge", x: 695, y: 355, w: 150, h: 12, type: "mechBridge" },
       { x: 820, y: 390, w: 240, h: 24, type: "platform" },
       { x: 60, y: 580, w: 1160, h: 32, type: "floor" },
     ],
@@ -195,6 +195,19 @@
 
     // Sync pressure gauge (0 = wide open, 1 = fully tight)
     state.hud.gauge = 1 - (mic.gap - mic.minGap) / (mic.maxGap - mic.minGap);
+
+    // Sync narrow mechanical bridges to the left & right micrometer nodes
+    const leftX = mic.x - mic.gap / 2;
+    const rightX = mic.x + mic.gap / 2;
+    for (const p of state.platforms) {
+      if (p.id === "leftBridge") {
+        p.x = leftX - p.w;
+        p.y = mic.y - 6;
+      } else if (p.id === "rightBridge") {
+        p.x = rightX;
+        p.y = mic.y - 6;
+      }
+    }
   }
 
   /**
@@ -1013,7 +1026,23 @@
       ctx.lineWidth = 3.5;
       ctx.strokeStyle = "#1f0f05";
 
-      if (p.type === "bridge") {
+      if (p.type === "mechBridge") {
+        // Narrow mechanical bridge connected to micrometer node
+        ctx.fillStyle = "#5c677d";
+        ctx.beginPath();
+        ctx.roundRect(p.x, p.y, p.w, p.h, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Brass rail & rivets
+        ctx.fillStyle = "#ffd166";
+        ctx.fillRect(p.x + 6, p.y + 3, p.w - 12, 3);
+        ctx.fillStyle = "#1f0f05";
+        ctx.beginPath();
+        ctx.arc(p.x + 10, p.y + p.h / 2, 2.5, 0, Math.PI * 2);
+        ctx.arc(p.x + p.w - 10, p.y + p.h / 2, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.type === "bridge") {
         // Brass-rimmed suspension bridge
         ctx.fillStyle = "#b5651d";
         ctx.beginPath();
