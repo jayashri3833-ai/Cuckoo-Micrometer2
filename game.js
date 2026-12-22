@@ -1605,6 +1605,29 @@
   }
 
   /**
+   * Draw Level 5: Grand Clock Finale banner.
+   */
+  function drawLevel5Banner() {
+    if (state.hud.level < 5) return;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(22, 13, 8, 0.88)";
+    ctx.strokeStyle = "#ffd166";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.roundRect(LOGICAL_WIDTH / 2 - 330, 96, 660, 40, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "800 16px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText("LEVEL 5: GRAND CLOCK FINALE  —  Master bridges, pendulums, weights & pressure!", LOGICAL_WIDTH / 2, 116);
+    ctx.restore();
+  }
+
+  /**
    * Draw the active gameplay screen with HUD, platforms, bridges, and marble.
    */
   function drawPlayingScreen() {
@@ -1619,6 +1642,7 @@
     drawLevel2Banner();
     drawLevel3Banner();
     drawLevel4Banner();
+    drawLevel5Banner();
 
     // Subtle bottom hint
     ctx.save();
