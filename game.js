@@ -150,48 +150,57 @@
       m.onGround = false;
     }
 
-    // Apply gravity
-    m.vy += GRAVITY * dt;
-
-    // Integrate position
-    m.x += m.vx * dt;
-    m.y += m.vy * dt;
+    // Apply gravity and integrate in 2 sub-steps to prevent tunneling through narrow bridges
+    const subSteps = 2;
+    const subDt = dt / subSteps;
     m.onGround = false;
 
-    // Screen side bounds
-    if (m.x - m.radius < 20) {
-      m.x = 20 + m.radius;
-      m.vx = Math.abs(m.vx) * 0.5;
-    } else if (m.x + m.radius > LOGICAL_WIDTH - 20) {
-      m.x = LOGICAL_WIDTH - 20 - m.radius;
-      m.vx = -Math.abs(m.vx) * 0.5;
-    }
+    for (let s = 0; s < subSteps; s++) {
+      m.vy += GRAVITY * subDt;
+      m.x += m.vx * subDt;
+      m.y += m.vy * subDt;
 
-    // Collision with platforms & bridges (circle vs AABB)
-    for (const p of state.platforms) {
-      const closestX = Math.max(p.x, Math.min(m.x, p.x + p.w));
-      const closestY = Math.max(p.y, Math.min(m.y, p.y + p.h));
-      const dx = m.x - closestX;
-      const dy = m.y - closestY;
-      const distSq = dx * dx + dy * dy;
+      // Screen side bounds
+      if (m.x - m.radius < 20) {
+        m.x = 20 + m.radius;
+        m.vx = Math.abs(m.vx) * 0.5;
+      } else if (m.x + m.radius > LOGICAL_WIDTH - 20) {
+        m.x = LOGICAL_WIDTH - 20 - m.radius;
+        m.vx = -Math.abs(m.vx) * 0.5;
+      }
 
-      if (distSq < m.radius * m.radius) {
-        const dist = Math.sqrt(distSq) || 0.001;
-        const overlap = m.radius - dist;
-        const nx = dx / dist;
-        const ny = dy / dist;
+      // Collision with platforms & bridges (circle vs AABB)
+      for (const p of state.platforms) {
+        const closestX = Math.max(p.x, Math.min(m.x, p.x + p.w));
+        const closestY = Math.max(p.y, Math.min(m.y, p.y + p.h));
+        const dx = m.x - closestX;
+        const dy = m.y - closestY;
+        const distSq = dx * dx + dy * dy;
 
-        m.x += nx * overlap;
-        m.y += ny * overlap;
+        if (distSq < m.radius * m.radius) {
+          let nx = 0;
+          let ny = -1;
+          let overlap = m.radius;
 
-        // Landing on top
-        if (ny < -0.5 && m.vy > 0) {
-          m.vy = m.vy > 140 ? -m.vy * 0.3 : 0;
-          m.onGround = true;
-        } else if (ny > 0.5 && m.vy < 0) {
-          m.vy = 0;
-        } else if (Math.abs(nx) > 0.5) {
-          m.vx = -m.vx * 0.4;
+          if (distSq > 0.0001) {
+            const dist = Math.sqrt(distSq);
+            overlap = m.radius - dist;
+            nx = dx / dist;
+            ny = dy / dist;
+          }
+
+          m.x += nx * overlap;
+          m.y += ny * overlap;
+
+          // Landing on top (only when above platform center)
+          if (ny < -0.5 && m.vy >= 0) {
+            m.vy = m.vy > 140 ? -m.vy * 0.3 : 0;
+            m.onGround = true;
+          } else if (ny > 0.5 && m.vy < 0) {
+            m.vy = 0;
+          } else if (Math.abs(nx) > 0.5) {
+            m.vx = -m.vx * 0.4;
+          }
         }
       }
     }
