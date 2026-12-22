@@ -1489,13 +1489,28 @@
   }
 
   /**
-   * Draw unsynchronized moving cuckoo weights for Level 3+.
+   * Draw unsynchronized moving cuckoo weights for Level 3+ with travel-lane
+   * indicators and clear visual warnings before/during movement.
    */
   function drawCuckooWeights() {
     if (state.hud.level < 3) return;
 
     for (const cw of state.cuckooWeights) {
+      const cosVal = Math.cos(state.elapsed * cw.speed + cw.phase);
+      const movingDown = cosVal >= 0;
+      const nearRoute = Math.abs(cw.y - 355) < 55;
+
       ctx.save();
+      // Vertical travel-lane warning guide
+      ctx.strokeStyle = nearRoute ? "rgba(231, 111, 81, 0.45)" : "rgba(255, 209, 102, 0.18)";
+      ctx.lineWidth = nearRoute ? 3 : 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(cw.x, cw.baseY - cw.amp - cw.h / 2);
+      ctx.lineTo(cw.x, cw.baseY + cw.amp + cw.h / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
       // Hanging brass chain
       ctx.strokeStyle = "#d9a441";
       ctx.lineWidth = 3;
@@ -1505,6 +1520,16 @@
       ctx.lineTo(cw.x, cw.y - cw.h / 2);
       ctx.stroke();
       ctx.setLineDash([]);
+
+      // Pulsing warning halo when crossing the bridge route
+      if (nearRoute) {
+        const pulse = 0.5 + 0.5 * Math.sin(state.elapsed * 14);
+        ctx.strokeStyle = `rgba(231, 111, 81, ${0.45 + pulse * 0.45})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.roundRect(cw.x - cw.w / 2 - 5, cw.y - cw.h / 2 - 5, cw.w + 10, cw.h + 10, 11);
+        ctx.stroke();
+      }
 
       // Cuckoo weight body
       ctx.fillStyle = "#b5651d";
@@ -1518,6 +1543,14 @@
       // Brass cap & band
       ctx.fillStyle = "#ffd166";
       ctx.fillRect(cw.x - cw.w / 2 + 3, cw.y - cw.h / 2 + 4, cw.w - 6, 7);
+
+      // Directional warning arrow above/below weight
+      ctx.font = "800 14px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = nearRoute ? "#e76f51" : "#ffd166";
+      ctx.fillText(movingDown ? "▼" : "▲", cw.x, movingDown ? cw.y + cw.h / 2 + 12 : cw.y - cw.h / 2 - 12);
+
       ctx.restore();
     }
   }
