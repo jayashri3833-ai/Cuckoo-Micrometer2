@@ -1260,11 +1260,18 @@
       ctx.strokeStyle = "#1f0f05";
 
       if (p.type === "mechBridge") {
+        const isSafe = state.micrometer.gap <= 58;
+        // Subtle calibrated glow when bridges are in the safe crossing zone
+        if (isSafe) {
+          ctx.shadowColor = "#2ec4b6";
+          ctx.shadowBlur = 12;
+        }
         // Narrow mechanical bridge connected to micrometer node
-        ctx.fillStyle = "#5c677d";
+        ctx.fillStyle = isSafe ? "#4a6fa5" : "#5c677d";
         ctx.beginPath();
         ctx.roundRect(p.x, p.y, p.w, p.h, 4);
         ctx.fill();
+        ctx.shadowBlur = 0;
         ctx.stroke();
 
         // Brass rail & rivets
